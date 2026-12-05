@@ -22,8 +22,10 @@ That is deliberate: the first split is history-preserving only, so that the
 generalisation work that follows has a verifiable starting point rather than a
 rewrite nobody can diff against.
 
-**Do not depend on this repository yet.** There is no release, no contract, no
-stability promise.
+**Do not depend on this repository yet.** Tagged versions exist (`core/@v0.1.0`
+to `core/@v0.5.0`, see the release table below) and `cic-factory` adopts them,
+but a tag is not a product contract: there is no GitHub Release, no stable
+interface and no stability promise.
 
 ## What came over
 
