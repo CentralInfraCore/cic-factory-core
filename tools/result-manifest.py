@@ -15,6 +15,7 @@ import sys
 
 
 def sha256_file(path):
+    """Return the byte size and SHA-256 of a stable regular file."""
     digest = hashlib.sha256()
     size = 0
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -35,6 +36,7 @@ def sha256_file(path):
 
 
 def main(output_dir, review_path):
+    """Print the canonical result-manifest digest for an output tree."""
     root = os.path.abspath(output_dir)
     review = os.path.abspath(review_path)
     root_stat = os.lstat(root)
