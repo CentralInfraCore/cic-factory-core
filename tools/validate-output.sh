@@ -44,7 +44,12 @@ WARNINGS=()
 OUTPUT_SECTION=$(awk '/^#{1,3}[[:space:]]+Output/{flag=1; next} /^#{1,3}[[:space:]]/{flag=0} flag' "$SPEC" || true)
 
 if [[ -n "$OUTPUT_SECTION" ]]; then
-    DECLARED=$(grep -oE '[a-z0-9._-]+\.md' <<< "$OUTPUT_SECTION" | sort -u || true)
+    mapfile -t DECLARED_RAW < <(grep -oE '[a-z0-9._-]+\.md' <<< "$OUTPUT_SECTION" || true)
+    mapfile -t DECLARED_FILES < <(printf '%s\n' "${DECLARED_RAW[@]}" | sed '/^$/d' | sort -u)
+    if [[ ${#DECLARED_RAW[@]} -ne ${#DECLARED_FILES[@]} ]]; then
+        FAILURES+=("O1: duplikált fájlnév a deklarált output-leltárban")
+    fi
+    DECLARED="${DECLARED_FILES[*]}"
 else
     # Nincs Output szekció — a teljes specből olvasunk, de csak figyelmeztetünk,
     # mert nem tudjuk megkülönböztetni a leszállítandót a referenciától.
@@ -68,6 +73,24 @@ fi
 # Minden ténylegesen jelen lévő .md (az agent-output/stderr naplókat kihagyva)
 mapfile -t PRESENT < <(find "$OUTDIR" -maxdepth 1 -name '*.md' \
     ! -name 'agent-output*.md' ! -name 'review.md' -printf '%f\n' | sort)
+
+# Ha a feladat explicit Output szekciót adott, a kapott Markdown-leltárnak
+# pontosan egyeznie kell a deklarálttal. A puszta presence check nem vette
+# észre az extra fájlokat, így a lezárási digest olyan tartalmat is rögzíthetett,
+# amelyet a szerződés nem nevezett meg.
+if [[ -n "$OUTPUT_SECTION" && -n "$DECLARED" ]]; then
+    mapfile -t PRESENT_FILES < <(printf '%s\n' "${PRESENT[@]}" | sed '/^$/d' | sort -u)
+    for name in "${DECLARED_FILES[@]}"; do
+        if ! printf '%s\n' "${PRESENT_FILES[@]}" | grep -Fxq -- "$name"; then
+            FAILURES+=("O1: deklarált fájl nincs a tényleges Markdown-leltárban: output/$name")
+        fi
+    done
+    for name in "${PRESENT_FILES[@]}"; do
+        if ! printf '%s\n' "${DECLARED_FILES[@]}" | grep -Fxq -- "$name"; then
+            FAILURES+=("O1: nem deklarált Markdown-output: output/$name")
+        fi
+    done
+fi
 
 if [[ ${#PRESENT[@]} -eq 0 ]]; then
     FAILURES+=("O1: nincs egyetlen érdemi .md output sem a $OUTDIR alatt")

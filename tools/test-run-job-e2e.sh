@@ -40,6 +40,7 @@ mkfactory() {
         [[ "$(basename "$f")" == "env.sh" ]] && continue
         cp "$f" "$r/repo/tools/" 2>/dev/null
     done
+    cp "$SRC"/result-manifest.py "$r/repo/tools/"
     cp "$SRC"/runners/*.sh "$r/repo/tools/runners/"
     cp "$ROOT"/jobs/.schema/*.json "$ROOT"/jobs/.schema/meta.yaml "$r/repo/jobs/.schema/"
 

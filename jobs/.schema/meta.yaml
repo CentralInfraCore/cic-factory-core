@@ -64,10 +64,9 @@ run_id: ""                  # a futási kísérlet azonosítója; a running átm
                             # régi futás nem veheti vissza azt a jobot, amit
                             # közben egy újabb attempt birtokol.
 attempt: ""                 # hányadik kísérlet; a running átmenet lépteti.
-result_digest: ""           # a lezáráskor validált tartalom (output/ + review.md)
-                            # sha256 lenyomata; a close-job.sh írja. Ebből
-                            # utólag eldönthető, hogy a done commit azt
-                            # hordozza-e, amit a kapu látott.
+result_digest: ""           # SHA-256 a cic-factory-result-manifest/v1 leltárról.
+                            # A jövőbeli lezárások path/mode/size/content adatokat kötnek.
+result_digest_format: ""    # absent/empty = legacy historical digest; új lezárásnál v1.
 reviewed_run_id: ""         # melyik futás eredményét zárta le a close.
 error_message: ""           # only when status: error
 
