@@ -170,15 +170,11 @@ else
     echo "       előttről való. Nem igazolható, melyik futást nézte a review."
 fi
 
-# --- a validált tartalom lenyomata ---
-# Amit a C3 és a C4 megnézett, annak a digestje a metába kerül. Így a done
-# commitból utólag eldönthető, hogy azt a tartalmat zárták-e le, amit a kapu
-# látott.
-RESULT_DIGEST=$(
-    { find "$WORKDIR/jobs/$JOB_ID/output" -type f -print0 2>/dev/null | sort -z | xargs -0r cat
-      cat "$REVIEW"
-    } | sha256sum | cut -d' ' -f1
-)
+# --- a validált tartalom és leltár lenyomata ---
+# A régi konkatenálás nem kötötte a fájlneveket vagy a fájlhatárokat. A
+# kanonikus manifest minden fájlt útvonallal, mérettel és saját digesttel köt.
+RESULT_DIGEST=$(python3 "$WORKDIR/tools/result-manifest.py" \
+    "$WORKDIR/jobs/$JOB_ID/output" "$REVIEW")
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "DRY-RUN: mind a négy feltétel teljesül, a job lezárható."
@@ -198,6 +194,7 @@ bash "$WORKDIR/tools/meta-set.sh" "$META" \
     'status=done' \
     "timestamps.completed=$NOW" \
     "result_digest=$RESULT_DIGEST" \
+    'result_digest_format=cic-factory-result-manifest/v1' \
     "reviewed_run_id=$RUN_ID"
 
 bash "$WORKDIR/tools/update-index.sh"

@@ -139,7 +139,16 @@
     },
     "result_digest": {
       "type": "string",
-      "description": "A lezáráskor validált tartalom (output/ + review.md) sha256 lenyomata. A close írja. Ebből utólag eldönthető, hogy a done commit azt hordozza-e, amit a kapu látott."
+      "anyOf": [
+        { "const": "" },
+        { "pattern": "^[a-f0-9]{64}$" }
+      ],
+      "description": "SHA-256 of the canonical cic-factory-result-manifest/v1 inventory: each regular output file is bound by path, permission mode, byte length, and content digest, together with review.md. Symlinks and special files are refused."
+    },
+    "result_digest_format": {
+      "type": "string",
+      "enum": ["", "cic-factory-result-manifest/v1"],
+      "description": "Encoding used for result_digest. Absent on historical records, whose digest used the legacy concatenated-byte format."
     },
     "reviewed_run_id": {
       "type": "string",

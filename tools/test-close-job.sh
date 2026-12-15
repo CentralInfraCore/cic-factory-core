@@ -40,7 +40,7 @@ mkjob() {
     local root="$1" status="$2" spec_gate="${3-}"
     mkdir -p "$root/tools" "$root/jobs/t/output"
     cp "$SRC/close-job.sh" "$SRC/validate-output.sh" "$SRC/update-index.sh" \
-       "$SRC/meta-get.sh" "$SRC/meta-set.sh" "$root/tools/"
+       "$SRC/meta-get.sh" "$SRC/meta-set.sh" "$SRC/result-manifest.py" "$root/tools/"
     cat > "$root/jobs/t/input.md" <<'EOF'
 # Teszt job
 ## Output
@@ -96,6 +96,21 @@ echo "review" > "$T/jobs/t/review.md"
 check "elutasít" "1" "$(run_close "$T")"
 check "  a státusz érintetlen" "awaiting_review" "$(status_of "$T")"
 grep -q 'C3' "$T/out.log" && { echo "  PASS  a C3-at nevezi meg"; ((pass++)); } || { echo "  FAIL  nem a C3-at nevezi"; ((fail++)); }
+rm -rf "$T"
+
+echo
+echo "Explicit output inventory — a nem deklarált Markdown-fájl megállítja"
+T=$(mktemp -d); mkjob "$T" awaiting_review
+cp "$T/jobs/t/output/report.md" "$T/jobs/t/output/unlisted.md"
+check "NO-GO" "1" "$(run_close "$T")"
+check "  a job nem záródik le" "awaiting_review" "$(status_of "$T")"
+check_reason "  megnevezi az extra fájlt" "nem deklarált Markdown-output: output/unlisted.md" "$T/out.log"
+rm -rf "$T"
+
+T=$(mktemp -d); mkjob "$T" awaiting_review
+printf '\n- `report.md`\n' >> "$T/jobs/t/input.md"
+check "duplikált deklarált output elutasítva" "1" "$(run_close "$T")"
+check_reason "  megnevezi a duplikált leltársort" "duplikált fájlnév" "$T/out.log"
 rm -rf "$T"
 
 echo
@@ -254,6 +269,36 @@ check "  a státusz done" "done" "$(status_of "$T")"
 check "  reviewed_run_id rögzítve" "RUN-BBB" "$(bash "$SRC/meta-get.sh" "$T/jobs/t/meta.yaml" reviewed_run_id)"
 check "  result_digest rögzítve (sha256)" "1" \
     "$(bash "$SRC/meta-get.sh" "$T/jobs/t/meta.yaml" result_digest | grep -cE '^[0-9a-f]{64}$')"
+check "  a result digest formátuma explicit" "cic-factory-result-manifest/v1" \
+    "$(bash "$SRC/meta-get.sh" "$T/jobs/t/meta.yaml" result_digest_format)"
+rm -rf "$T"
+
+echo
+echo "A result manifest az útvonalakat és a fájlhatárokat is köti"
+T=$(mktemp -d); mkdir -p "$T/a" "$T/b"
+printf 'ab' > "$T/a/one"; printf 'c' > "$T/a/two"; printf 'review' > "$T/a/review.md"
+printf 'a' > "$T/b/one"; printf 'bc' > "$T/b/two"; printf 'review' > "$T/b/review.md"
+D1=$(python3 "$SRC/result-manifest.py" "$T/a" "$T/a/review.md")
+D2=$(python3 "$SRC/result-manifest.py" "$T/b" "$T/b/review.md")
+check "azonos összefűzött bájtok mellett különböző manifest digest" "different" \
+    "$([[ "$D1" != "$D2" ]] && echo different || echo equal)"
+ln -s /etc/passwd "$T/a/escape"
+check "a szimbolikus link elutasítva" "1" \
+    "$(python3 "$SRC/result-manifest.py" "$T/a" "$T/a/review.md" >/dev/null 2>&1; echo $?)"
+mv "$T/a" "$T/real-output"
+ln -s "$T/real-output" "$T/a"
+check "a kimeneti gyökérként megadott szimbolikus link elutasítva" "1" \
+    "$(python3 "$SRC/result-manifest.py" "$T/a" "$T/real-output/review.md" >/dev/null 2>&1; echo $?)"
+rm -rf "$T"
+
+echo
+echo "A kötelező output hiánya a digest elkészítése előtt megállítja a lezárást"
+T=$(mktemp -d); mkjob "$T" awaiting_review
+rm "$T/jobs/t/output/report.md"
+printf '# Review\n## Amit ellenőriztem\n- ok\n' > "$T/jobs/t/review.md"
+check "elutasít" "1" "$(run_close "$T")"
+check_reason "  O1 megnevezi a hiányzó deklarált fájlt" "előírja de hiányzik: output/report.md" "$T/out.log"
+check "  a job awaiting_review marad" "awaiting_review" "$(status_of "$T")"
 rm -rf "$T"
 
 echo

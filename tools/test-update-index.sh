@@ -119,6 +119,24 @@ check "  mindkettő egysoros indoklást kapott" "2" "$(grep -c '^    error: "' "
 rm -rf "$R"
 
 echo
+echo "A job-populáció teljessége — hiányzó meta és nem egyedi forrásazonosság látható"
+R=$(mkroot)
+mkdir -p "$R/jobs/no-meta"
+mkdir -p "$R/external-job"
+printf 'job_id: "external-job"\nstatus: "done"\ntimestamps:\n  created: "C"\n' > "$R/external-job/meta.yaml"
+ln -s "$R/external-job" "$R/jobs/linked-job"
+addjob "$R" wrong-id 'job_id: "somewhere-else"\nstatus: "done"\ntimestamps:\n  created: "C"\n'
+addjob "$R" dup-a 'job_id: "shared"\nstatus: "done"\ntimestamps:\n  created: "C"\n'
+addjob "$R" dup-b 'job_id: "shared"\nstatus: "done"\ntimestamps:\n  created: "C"\n'
+check "az indexépítés jelzi a populációhibákat" "0" "$(run "$R")"
+check "  a meta nélküli könyvtár megjelenik hibásként" "unreadable" "$(q "$R/jobs/index.yaml" 'jobs.no-meta.status')"
+check "  az eltérő ID nem íródik át csendben" "unreadable" "$(q "$R/jobs/index.yaml" 'jobs.wrong-id.status')"
+check "  a symlinkelt jobforrás látható hibásként" "unreadable" "$(q "$R/jobs/index.yaml" 'jobs.linked-job.status')"
+check "  a két azonos deklarált ID-jú forrás elutasítva" "2" \
+    "$(grep -c 'job_id eltér a könyvtár nevétől: shared' "$R/jobs/index.yaml")"
+rm -rf "$R"
+
+echo
 echo "A költség-összegzés a usage-ból jön"
 R=$(mkroot)
 addjob "$R" a 'job_id: "a"\nstatus: "done"\ntimestamps:\n  created: "C"\nusage:\n  cost_usd: "1.25"\n'
